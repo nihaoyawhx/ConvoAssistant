@@ -1,0 +1,19 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Build outputs
+app/build/
+
+# Downloaded by CI — do not commit large binaries
+app/libs/*.aar
+app/src/main/assets/asr/
+app/src/main/assets/vad/
+app/src/main/assets/speaker/

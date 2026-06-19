@@ -1,0 +1,93 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      # ---------------------------------------------------------------
+      # sherpa-onnx native AAR (JNI .so + Kotlin API).
+      # Pin a release that ships the Android AAR. Check the latest at:
+      #   https://github.com/k2-fsa/sherpa-onnx/releases
+      # The AAR asset is named  sherpa-onnx-<version>.aar
+      # ---------------------------------------------------------------
+      - name: Download sherpa-onnx AAR
+        run: |
+          set -e
+          SHERPA_VERSION="1.10.30"
+          mkdir -p app/libs
+          curl -L -o app/libs/sherpa-onnx.aar \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
+          echo "AAR size: $(du -h app/libs/sherpa-onnx.aar)"
+
+      # ---------------------------------------------------------------
+      # Models. Each is a .tar.bz2 from the sherpa-onnx model releases.
+      # Browse/replace at: https://github.com/k2-fsa/sherpa-onnx/releases
+      # We unpack each into app/src/main/assets/<asr|vad|speaker>/ with the
+      # flat filenames the Kotlin code expects (encoder/decoder/joiner/tokens,
+      # silero_vad.onnx, <speaker>.onnx).
+      # ---------------------------------------------------------------
+      - name: Download ASR model (streaming zipformer bilingual zh-en)
+        run: |
+          set -e
+          mkdir -p app/src/main/assets/asr
+          cd /tmp
+          curl -L -o asr.tar.bz2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2"
+          tar xjf asr.tar.bz2
+          DIR="sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20"
+          ASSETS="$GITHUB_WORKSPACE/app/src/main/assets/asr"
+          # Prefer int8 encoder/decoder/joiner if present, else fp32.
+          cp "$DIR"/encoder-epoch-99-avg-1.int8.onnx "$ASSETS/encoder.onnx" 2>/dev/null || \
+            cp "$DIR"/encoder-epoch-99-avg-1.onnx "$ASSETS/encoder.onnx"
+          cp "$DIR"/decoder-epoch-99-avg-1.onnx "$ASSETS/decoder.onnx"
+          cp "$DIR"/joiner-epoch-99-avg-1.int8.onnx "$ASSETS/joiner.onnx" 2>/dev/null || \
+            cp "$DIR"/joiner-epoch-99-avg-1.onnx "$ASSETS/joiner.onnx"
+          cp "$DIR"/tokens.txt "$ASSETS/tokens.txt"
+          ls -la "$ASSETS"
+
+      - name: Download VAD model (silero)
+        run: |
+          set -e
+          mkdir -p app/src/main/assets/vad
+          curl -L -o app/src/main/assets/vad/silero_vad.onnx \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+
+      - name: Download speaker embedding model
+        run: |
+          set -e
+          mkdir -p app/src/main/assets/speaker
+          curl -L -o app/src/main/assets/speaker/speaker.onnx \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx"
+
+      - name: Build debug APK
+        run: |
+          gradle wrapper --gradle-version 8.9 --no-daemon
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: convo-assistant-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
