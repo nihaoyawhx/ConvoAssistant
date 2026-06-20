@@ -13,10 +13,14 @@ import java.util.UUID
 class TtsSpeaker(context: Context) {
 
     @Volatile private var ready = false
-    private val tts = TextToSpeech(context.applicationContext) { status ->
-        if (status == TextToSpeech.SUCCESS) {
-            tts.language = Locale.SIMPLIFIED_CHINESE
-            ready = true
+    private val tts: TextToSpeech
+
+    init {
+        tts = TextToSpeech(context.applicationContext) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts.language = Locale.SIMPLIFIED_CHINESE
+                ready = true
+            }
         }
     }
 

@@ -37,6 +37,9 @@ class SpeakerEngine(modelsRoot: File) {
         return normalize(emb)
     }
 
+    /** Free the native extractor. Call when the engine is no longer needed. */
+    fun release() = extractor.release()
+
     companion object {
         fun cosine(a: FloatArray, b: FloatArray): Float {
             if (a.size != b.size) return -1f
