@@ -57,10 +57,10 @@ android {
 
 dependencies {
     // ---- sherpa-onnx (local offline ASR + speaker recognition + VAD) ----
-    // The CI workflow downloads sherpa-onnx.aar into app/libs/ before building.
-    // If you build locally, drop the AAR there yourself. See README.
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
-
+    // No Maven artifact / AAR is published for Android. The CI workflow vendors
+    // it before building: native .so into app/src/main/jniLibs/ (auto-packaged
+    // by AGP) and the Kotlin API source into
+    // app/src/main/java/com/k2fsa/sherpa/onnx/. See the workflow and README.
     // ---- Compose ----
     val composeBom = platform("androidx.compose:compose-bom:2024.09.02")
     implementation(composeBom)

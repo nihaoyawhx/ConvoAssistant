@@ -26,19 +26,48 @@ jobs:
           gradle-version: '8.9'
 
       # ---------------------------------------------------------------
-      # sherpa-onnx native AAR (JNI .so + Kotlin API).
-      # Pin a release that ships the Android AAR. Check the latest at:
+      # sherpa-onnx native libraries + Kotlin API.
+      #
+      # NOTE: sherpa-onnx releases do NOT ship an Android .aar. The Android
+      # artifact is sherpa-onnx-v<version>-android.tar.bz2, which contains
+      # only the JNI .so files (libsherpa-onnx-jni.so + libonnxruntime.so per
+      # ABI). The Kotlin API is distributed as SOURCE under
+      # sherpa-onnx/kotlin-api/ in the repo (package com.k2fsa.sherpa.onnx).
+      #
+      # So we vendor both at build time:
+      #   .so      -> app/src/main/jniLibs/<abi>/   (AGP packages these)
+      #   *.kt     -> app/src/main/java/com/k2fsa/sherpa/onnx/
+      # Check/replace the version at:
       #   https://github.com/k2-fsa/sherpa-onnx/releases
-      # The AAR asset is named  sherpa-onnx-<version>.aar
       # ---------------------------------------------------------------
-      - name: Download sherpa-onnx AAR
+      - name: Fetch sherpa-onnx native libs + Kotlin API
         run: |
-          set -e
+          set -euo pipefail
           SHERPA_VERSION="1.10.30"
-          mkdir -p app/libs
-          curl -L -o app/libs/sherpa-onnx.aar \
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
-          echo "AAR size: $(du -h app/libs/sherpa-onnx.aar)"
+          REPO="https://github.com/k2-fsa/sherpa-onnx"
+
+          # --- native .so (Android prebuilt tarball) ---
+          curl -L -o /tmp/sherpa-android.tar.bz2 \
+            "$REPO/releases/download/v${SHERPA_VERSION}/sherpa-onnx-v${SHERPA_VERSION}-android.tar.bz2"
+          mkdir -p app/src/main/jniLibs
+          # Tarball lays out ./jniLibs/<abi>/*.so ; strip ./ and jniLibs/ so the
+          # ABI dirs land directly under app/src/main/jniLibs/.
+          tar xjf /tmp/sherpa-android.tar.bz2 -C app/src/main/jniLibs --strip-components=2
+          echo "jniLibs:"; find app/src/main/jniLibs -name '*.so' | sort
+
+          # --- Kotlin API (source) ---
+          DEST="app/src/main/java/com/k2fsa/sherpa/onnx"
+          mkdir -p "$DEST"
+          RAW="https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v${SHERPA_VERSION}/sherpa-onnx/kotlin-api"
+          for f in \
+            AudioTagging.kt FeatureConfig.kt KeywordSpotter.kt OfflinePunctuation.kt \
+            OfflineRecognizer.kt OfflineSpeakerDiarization.kt OfflineStream.kt \
+            OnlineRecognizer.kt OnlineStream.kt Speaker.kt \
+            SpeakerEmbeddingExtractorConfig.kt SpokenLanguageIdentification.kt \
+            Vad.kt WaveReader.kt; do
+            curl -fL -o "$DEST/$f" "$RAW/$f"
+          done
+          echo "Kotlin API files:"; ls -1 "$DEST"
 
       # ---------------------------------------------------------------
       # Models. Each is a .tar.bz2 from the sherpa-onnx model releases.

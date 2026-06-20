@@ -12,8 +12,10 @@ local.properties
 # Build outputs
 app/build/
 
-# Downloaded by CI — do not commit large binaries
+# Vendored by CI — do not commit (large binaries / upstream source)
 app/libs/*.aar
+app/src/main/jniLibs/
+app/src/main/java/com/k2fsa/
 app/src/main/assets/asr/
 app/src/main/assets/vad/
 app/src/main/assets/speaker/
